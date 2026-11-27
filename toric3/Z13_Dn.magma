@@ -1,0 +1,661 @@
+
+function readrelations(p,R)
+n:=Rank(R);
+v:=[Derivative(p,R.i): i in [1..n]];
+return v,[ConstantTerm(p)];
+end function;
+
+function tensor(v);
+    result:=<>;
+    KK:=BaseRing(v[1][2]);
+    nn1:=#Eltseq(v[1][1]);
+    nn2:=#Eltseq(v[1][2]);
+    for i in [1..nn2] do
+        vec:=Matrix(KK,1,nn1,[0:j in [1..nn1]]);
+        cord:=Matrix(KK,1,nn2,[0:j in [1..nn2]]);
+        cord[1,i]:=1;
+        for x in v do 
+            vec+:=x[2][1,i]*x[1];
+        end for; 
+        Append(~result,<vec,cord>);
+    end for;
+    return result;
+end function;
+
+function tensorwithfunc(v);
+    result:=<>;
+    KK1:=Parent(v[1][1]);
+    KK2:=BaseRing(v[1][2]);
+    nn2:=#Eltseq(v[1][2]);
+    for i in [1..nn2] do
+        vec:=KK1!1;
+        cord:=Matrix(KK1,1,nn2,[0:j in [1..nn2]]);
+        cord[1,i]:=1;
+        for x in v do 
+            xx2:=ChangeRing(x[2],KK1);
+            vec*:=x[1]^(x[2][1,i]);
+        end for; 
+        Append(~result,<vec,cord>);
+    end for;
+    return result;
+end function;
+
+
+function tensorwithQZ(v);
+    result:=<>;
+    KK1:=Rationals();
+    KK2:=BaseRing(v[1][2]);
+    nn2:=#Eltseq(v[1][2]);
+    for i in [1..nn2] do
+        vec:=KK1!0;
+        cord:=Matrix(KK1,1,nn2,[0:j in [1..nn2]]);
+        cord[1,i]:=1;
+        for x in v do 
+            xx2:=ChangeRing(x[2],KK1);
+            vec+:=x[1]*(x[2][1,i]);
+        end for; 
+        Append(~result,<vec,cord>);
+    end for;
+    return result;
+end function; 
+
+function ftoM(f,K,n);
+    re:=ZeroMatrix(Integers(),n,n);evmap:=[];
+    for i in [1..n] do 
+        im:=[K!1:j in [1..n]];
+        im[i]:=K.i;
+        Append(~evmap,hom<K->K|im>);
+    end for;
+    for i,j in [1..n] do 
+        image:=evmap[j](f(K.i));
+        re[i,j]:=Degree(Numerator(image))-Degree(Denominator(image));
+    end for;
+    return re;
+end function;
+
+function QZtoQ(x)
+    if x eq 1 then return Rationals()!0;end if;
+    tf,ord:=IsRootOfUnity(x);
+    if not tf then "WRONG!!not root of unity!";return Rationals()!0;end if;
+    rootofunity:=RootOfUnity(ord);
+    for i in [1..ord] do 
+        if rootofunity^i eq x then 
+            return Rationals()!(i/ord);
+        end if;
+    end for;
+end function;
+
+ray:=[
+    [ -1, 0, 0 ],
+    [ -1, 1, 0 ],
+    [ 0, -1, 1 ],
+    [ 0, 0, -1 ],
+    [ 0, 0, 1 ],
+    [ 0, 1, -1 ],
+    [ 1, -1, 0 ],
+    [ 1, 0, 0 ],
+    [ 1, 0, -1 ],
+    [ 1, -1, 1 ],
+    [ 0, -1, 0 ],
+    [ 0, 1, 0 ],
+    [ -1, 1, -1 ],
+    [ -1, 0, 1 ]
+]
+;
+n:=#(ray[1]);
+R:=ray;
+
+GLnZ:=GL(n,Integers());
+
+m1:=Matrix(Integers(),3,3,[-1,0,0,
+                           -1,0,1,
+                           -1,1,0]);
+m2:=Matrix(Integers(),3,3,[0,-1,1,
+                           0,-1,0,
+                           1,-1,0]);
+m3:=Matrix(Integers(),3,3,[-1,0,0,
+                           0,-1,0,
+                           0,0,-1]);
+
+//the real group
+KK:=CyclotomicField(8);
+K<[a]>:=FunctionField(KK,n);
+fff1:=hom<K->K|[1/(a[1]*a[2]*a[3]),a[3],a[2]]>;
+fff2:=hom<K->K|[a[3],1/(a[1]*a[2]*a[3]),a[1]]>;
+fff3:=hom<K->K|[1/a[1],1/a[2],1/a[3]]>;
+scalar1:=RootOfUnity(4);
+scalar2:=RootOfUnity(4);
+scalar3:=RootOfUnity(4);
+scalars:=[scalar1,scalar2,scalar3];
+orderofscalars:=[];
+for x in [1..#scalars] do 
+    tf,ord:=IsRootOfUnity(scalars[x]);
+    Append(~orderofscalars,ord);
+end for;
+sign1:=hom<K->K|[scalar1*a[1],a[2],a[3]]>;
+sign2:=hom<K->K|[a[1],scalar2*a[2],a[3]]>;
+sign3:=hom<K->K|[a[1],a[2],scalar3*a[3]]>;
+id:=hom<K->K|[a[1],a[2],a[3]]>;
+
+mapgen:=[sign1,sign2,sign3,fff1,fff2];
+FreeP:=FreeGroup(#mapgen);
+
+GGrel:={@FreeP.1*FreeP.2*FreeP.1^(-1)*FreeP.2^(-1),FreeP.1*FreeP.3*FreeP.1^(-1)*FreeP.3^(-1),FreeP.2*FreeP.3*FreeP.2^(-1)*FreeP.3^(-1),FreeP.4^2,FreeP.5^2,FreeP.4*FreeP.5*FreeP.4*FreeP.5@} join {@FreeP.i^orderofscalars[i]:i in [1..3]@};
+//GGrel:={@FreeP.1*FreeP.2*FreeP.1^(-1)*FreeP.2^(-1),FreeP.1*FreeP.3*FreeP.1^(-1)*FreeP.3^(-1),FreeP.2*FreeP.3*FreeP.2^(-1)*FreeP.3^(-1),FreeP.4^2,FreeP.5^2,FreeP.6^2,FreeP.4*FreeP.5*FreeP.4*FreeP.5,FreeP.4*FreeP.6*FreeP.4*FreeP.6,FreeP.5*FreeP.6*FreeP.5*FreeP.6@} join {@FreeP.i^orderofscalars[i]:i in [1..3]@};
+
+
+for i in [1,2,3] do 
+    for j in [4,5] do 
+        nf:=mapgen[j]*mapgen[i]*mapgen[j];//note that this line use the fact subgroup of GLZ has order 2
+        oord:=[];
+        toruspart:=Identity(FreeP);
+        for nn in [1..n] do 
+            nsc:=KK!(nf(a[nn])/a[nn]);
+            tf,orderbsc:=IsRootOfUnity(nsc);
+            for ord in [0..orderbsc] do 
+                if scalars[nn]^ord eq nsc then 
+                Append(~oord,ord);
+                    for power in [1..ord] do 
+                        toruspart*:=FreeP.nn;
+                    end for;
+                end if;
+            end for;
+        end for;
+        //<nf(a[i]):i in [1..3]> cat <oord,toruspart>;
+        Include(~GGrel,FreeP.j*FreeP.i*FreeP.j^(-1)*toruspart^(-1));
+    end for;
+end for;
+
+
+rGG,mp:=FreeP/sub<FreeP|GGrel>;
+
+pGG,pGGm:=PermutationGroup(rGG);
+GGgen:=[pGG.x: x in [1..Ngens(pGG)]];
+//MAP from pGG to tG, where tG is effective action on GL(3,Z)
+tGgen:=[IdentityMatrix(Integers(),3),IdentityMatrix(Integers(),3),IdentityMatrix(Integers(),3),m1,m2];
+tG:=sub<GLnZ|tGgen>;
+
+pGGtotG:=hom<pGG->tG|[tG!x:x in tGgen]>;
+torussubgp:=sub<pGG|pGG.1,pGG.2,pGG.3>;
+discretesubgroup:=sub<pGG|pGG.4,pGG.5>;
+
+//nowfind effective action on Pic
+Pgen:=[];
+for i in [1..#tGgen] do 
+    g:=tGgen[i];mm:=ZeroMatrix(Integers(),#ray,#ray);
+    for j in [1..#ray] do 
+        vv:=Position(ray,Eltseq(Matrix(Integers(),1,n,ray[j])*g));
+        mm[j,vv]:=1;
+    end for;
+    Append(~Pgen,mm);
+end for;
+
+GLP:=GL(#ray,Integers());
+
+GPd:=sub<GLP|Pgen>;
+RPgen:=[Transpose(x^(-1)):x in Pgen];
+GP:=sub<GLP|RPgen>;
+P:=GModule(GP);//P as a module
+Mbasis:=[[x[i]:x in ray]:i in [1..n]];
+M:=sub<P|Mbasis>;//M as a module
+mmm:=(Matrix(Integers(),Mbasis));//solution space
+
+Mgen:=[];
+for i in [1..#RPgen] do 
+    g:=RPgen[i];mm:=[];
+    for j in [1..#Mbasis] do 
+        vv:=Eltseq(Solution(mmm,(Matrix(Integers(),1,#ray,Mbasis[j])*g)));
+        Append(~mm,vv);
+    end for;
+    Append(~Mgen,Matrix(Integers(),mm));
+end for;
+//check the action on character lattice is indeed the dual of the subgroup in GLZ we started with
+[Transpose(Mgen[i]^(-1)) eq tGgen[i]:i in [1..#tGgen]];
+MG:=sub<GLnZ|Mgen>;
+
+
+FreeP:=RowSpace(IdentityMatrix(Integers(),#ray));
+rel:=sub<FreeP|Mbasis>;
+Picm,qf:=FreeP/rel;
+
+
+actgen:=[];d:=Dimension(Picm);
+MMM:=GL(d,Integers());
+for i in [1..#RPgen] do 
+        g:=RPgen[i];
+        gm:=[];
+        for j in [1..d] do
+            vv:=[0:qqq in [1..d]];
+            gm:=gm cat [Eltseq(qf(FreeP!(Matrix(Integers(),1,#R,Eltseq(Picm.j@@qf))*RPgen[i])))];
+        end for;
+    actgen:=actgen cat [Matrix(Integers(),gm)];
+end for;
+//note: RPgen=generator of P; actgen=generator of Pic; Mgen=generator of M
+
+//Pic
+PicG:=sub<MMM|actgen>;
+Pic:=GModule(PicG);
+
+CM:=CohomologyModule(PicG,Pic);
+CP:=CohomologyModule(GP,P);
+
+H1Pic:=CohomologyGroup(CM,1);
+
+
+//representation of M,P,Pic
+
+pGGtoM:=hom<pGG->MG|[<GGgen[i],Mgen[i]>:i in [1..#GGgen]]>;
+
+pGGtoP:=hom<pGG->GP|[<GGgen[i],RPgen[i]>:i in [1..#GGgen]]>;
+
+pGGtopic:=hom<pGG->PicG|[<GGgen[i],actgen[i]>:i in [1..#GGgen]]>;
+
+pGGtopicdual:=hom<pGG->MMM|[<GGgen[i],Transpose(actgen[i]^(-1))>:i in [1..#GGgen]]>;
+
+
+//pGGtomap:the real action on the torus as a map
+pGGtomap:=AssociativeArray();
+for x in pGG do 
+    fffff:=id;
+    //<x@@pGGm,Eltseq(x@@pGGm)>;
+    for y in Eltseq(x@@pGGm) do 
+        if y lt 0 then mult:=-1+Order(pGGm(rGG.(-y)));indi:=-y;
+            for i in [1..mult] do 
+                fffff:=fffff*mapgen[indi];
+            end for;
+        else 
+            fffff:=fffff*mapgen[y];
+        end if;
+    end for;
+    pGGtomap[x]:=fffff;
+end for;
+//for x in pGG do 
+//  ftoM(pGGtomap[x],K,n) eq pGGtoM(x);
+//end for;
+
+L:=SubgroupLattice(pGG);
+Gp:=pGG;
+
+//1pic
+idpic:=[];
+
+for i in [1..Dimension(Picm)] do 
+    vv:=[0:j in [1..Dimension(Picm)]];
+    vv[i]:=1;
+    Append(~idpic,<Matrix(Integers(),1,Dimension(Picm),vv):x in [1,2]>);
+end for;
+
+
+function org(v)
+    n:=#Eltseq(v[1][2]);
+    res:=<>;
+    for i in [1..n] do 
+        bsv:=[0:i in [1..n]];
+        bsv[i]:=1;
+        mt:=Matrix(Integers(),n,1,bsv);
+        add:=ZeroMatrix(Integers(),1,#Eltseq(v[1][1]));
+        for x in v do 
+            coef:=x[2]*mt;
+            add+:=coef*x[1];
+        end for;
+        Append(~res,<add,bsv>);
+    end for;
+    return res;
+end function;
+
+
+function orgfunc(v)
+    n:=#Eltseq(v[1][2]);
+    K:=Parent(v[1][1]);
+    res:=<>;
+    for i in [1..n] do 
+        bsv:=[0:i in [1..n]];
+        bsv[i]:=1;
+        mt:=Matrix(Integers(),n,1,bsv);
+        add:=1;
+        for x in v do 
+            coef:=x[2]*mt;
+            add*:=x[1]^(Eltseq(coef)[1]);
+        end for;
+        Append(~res,<add,bsv>);
+    end for;
+    return res;
+end function;
+
+function fu(v)
+   K:=Rationals();
+   K<b1,b2,c1,c2>:=FunctionField(K,4);
+   K<t1,t2,t3>:=FunctionField(K,3);
+   t:=[t1,t2,t3];
+   return &*[t[i]^v[i]:i in [1..3]];
+end function;
+
+lif:=[Eltseq(x@@qf):x in Basis(Picm)];
+
+SIGMA2:=(tGgen[4])@@pGGtotG;
+SIGMA1:=(tGgen[4]*tGgen[5])@@pGGtotG;
+
+//lift of basis of Pic to PL
+lifttoPL:=
+    [
+    [ 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 ],
+    [ 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 ],
+    [ 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0 ],
+    [ 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0 ],
+    [ 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 ],
+    [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0 ],
+    [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0 ],
+    [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0 ],
+    [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0 ],
+    [ 0, 0, 0, 1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0 ],
+    [ 0, 0, 0, -1, 1, 0, 0, 0, -1, 0, 0, 0, 0, 1 ]
+];
+
+//(1-x)
+xx:=<>;
+for i in [1..11] do 
+    plet:=Matrix(Integers(),[lifttoPL[i]]);
+    v:=[0:j in [1..11]];v[i]:=1;
+    Append(~xx,<plet,Matrix(Integers(),[v])>);
+    v[i]:=-1;
+    picdet:=Matrix(Integers(),[v]);
+    Append(~xx,<plet*pGGtoP(SIGMA1),picdet*pGGtopicdual(SIGMA1)>);
+end for;
+
+
+
+plopicd1:=org(xx);
+for x in plopicd1 do 
+    (P!Eltseq(x[1])) in M;
+end for;
+mopicd1:=<<Eltseq(Solution(mmm,(P!Eltseq(x[1])))),x[2]>:x in plopicd1>;
+
+mopicd1s:=<x:x in mopicd1|not x[1] eq [0,0,0]>;
+ktopicd1:=<<fu(x[1]),x[2]>:x in mopicd1s>;
+
+
+//(1-y)
+yy:=<>;
+for i in [1..11] do 
+    plet:=Matrix(Integers(),[lifttoPL[i]]);
+    v:=[0:j in [1..11]];v[i]:=1;
+    Append(~yy,<plet,Matrix(Integers(),[v])>);
+    v[i]:=-1;
+    picdet:=Matrix(Integers(),[v]);
+    Append(~yy,<plet*pGGtoP(SIGMA2),picdet*pGGtopicdual(SIGMA2)>);
+end for;
+
+
+
+plopicd2:=org(yy);
+
+for x in plopicd2 do 
+    (P!Eltseq(x[1])) in M;
+end for;
+mopicd2:=<<Eltseq(Solution(mmm,(P!Eltseq(x[1])))),x[2]>:x in plopicd2>;
+mopicd2s:=<x:x in mopicd2|not x[1] eq [0,0,0]>;
+ktopicd2:=<<fu(x[1]),x[2]>:x in mopicd2s>;
+
+mopicd1s;
+mopicd2s;
+//checkcomplex 
+/*
+pp:=<>;
+
+//1+xy
+for x in plopicd1 do 
+    met:=Vector(x[1]);
+    picdet:=Vector(x[2]);
+    Append(~pp,<Matrix(Integers(),met),Matrix(Integers(),picdet)>);
+    nmet:=met*pGGtoP(SIGMA1*SIGMA2);
+    npicd:=picdet*pGGtopicdual(SIGMA2*SIGMA1);
+    Append(~pp,<Matrix(Integers(),nmet),Matrix(Integers(),npicd)>);
+end for;
+//x-1
+for x in plopicd2 do 
+    met:=Vector(x[1]);
+    picdet:=Vector(x[2]);
+    Append(~pp,<Matrix(Integers(),-met),Matrix(Integers(),picdet)>);
+
+    nmet:=met*pGGtoP(SIGMA1);
+    npicd:=picdet*pGGtopicdual(SIGMA1);
+    Append(~pp,<Matrix(Integers(),nmet),Matrix(Integers(),npicd)>);
+end for;
+
+pp;
+*/
+
+K:=Rationals();
+   K<b1,b2,c1,c2>:=FunctionField(K,4);
+   K<t1,t2,t3>:=FunctionField(K,3);
+
+fff1:=hom<K->K|[1*t2,b2*t1,1/(t1*t2*t3)]>;
+fff2:=hom<K->K|[1/(t1*t2*t3),1*t3,1*t2]>;
+
+fff1(1/(t2*t3));
+
+
+
+n:=5;
+for n in [5..10] do 
+    n;
+p2m1my:=<>;
+
+//picd1 applied by Nx
+for x in ktopicd1 do 
+    fc:=x[1];
+    picdet:=Vector(x[2]);
+    Append(~p2m1my,<fc,picdet>);
+    nfc:=fc;
+    for r in [1..2^(n-1)-1] do 
+        nfc:=fff1(nfc);
+        npicd:=picdet*pGGtopicdual(SIGMA1^r);
+        Append(~p2m1my,<nfc,npicd>);
+    end for;
+  
+end for;
+//picd2 applied by 0
+kopicd1:=<<x[1],x[2]>:x in orgfunc(p2m1my)|x[1] ne 1>;
+
+
+p2m2my:=<>;
+//picd1 applied by Lyx
+
+for x in ktopicd1 do 
+    fc:=x[1];
+    picdet:=Vector(x[2]);
+    Append(~p2m2my,<fc,picdet>);
+    nfc:=fff1(fff2(fc));
+    npicd:=picdet*pGGtopicdual(SIGMA2*SIGMA1);
+    Append(~p2m2my,<nfc,npicd>);
+end for;
+
+//picd2 applied by Deltax
+
+for x in ktopicd2 do 
+    fc:=x[1];
+    picdet:=Vector(x[2]);
+    Append(~p2m2my,<fc,-picdet>);
+    nfc:=fff1(fc);
+    npicd:=picdet*pGGtopicdual(SIGMA1);
+    Append(~p2m2my,<nfc,npicd>);
+end for;
+kopicd2:=<<x[1],x[2]>:x in orgfunc(p2m2my)|x[1] ne 1>;
+
+
+
+p2m3my:=<>;
+//picd1 applied by Lyx
+
+for x in ktopicd2 do 
+    fc:=x[1];
+    picdet:=Vector(x[2]);
+    Append(~p2m3my,<fc,picdet>);
+    nfc:=fff2(fc);
+    npicd:=picdet*pGGtopicdual(SIGMA2);
+    Append(~p2m3my,<nfc,npicd>);
+end for;
+
+kopicd3:=<<x[1],x[2]>:x in orgfunc(p2m3my)|x[1] ne 1>;
+
+
+//kopicd1also has: (1/b2*b2)^(2^(n-3))\otimes 2^(n-3)*(e3+e3*sigma1)
+n;
+for x in kopicd1 do 
+    x;
+end for;
+"";
+for x in kopicd2 do 
+    x;
+end for;
+"";
+for x in kopicd3 do 
+    x;
+end for;
+"-----------------------";
+
+
+
+
+
+
+
+
+//Check complex
+
+/*
+cc1:=<>;
+//kopicd1 applied by 1-x
+for x in kopicd1 do 
+    fc:=x[1];
+    picdet:=Vector(x[2]);
+    Append(~cc1,<fc,picdet>);
+    nfc:=(fff1(fc));
+    npicd:=picdet*pGGtopicdual(SIGMA1);
+    Append(~cc1,<nfc,-npicd>);
+end for;
+
+//kopicd2 applied by yx-1
+for x in kopicd2 do 
+    fc:=x[1];
+    picdet:=Vector(x[2]);
+    Append(~cc1,<fc,-picdet>);
+    nfc:=fff1(fff2(fc));
+    npicd:=picdet*pGGtopicdual(SIGMA1*SIGMA2);
+    Append(~cc1,<nfc,npicd>);
+end for;
+
+
+<<x[1],x[2]>:x in orgfunc(cc1)|x[1] ne 1>;
+*/
+
+
+KK:=BaseRing(K);
+
+function kstoQ(f)
+     evb1:=hom<KK->KK|[b1,1,1,1]>;
+     evb2:=hom<KK->KK|[1,b2,1,1]>;
+       evb1:=hom<KK->KK|[b1,1,1,1]>;
+     evb2:=hom<KK->KK|[1,b2,1,1]>;
+      evc1:=hom<KK->KK|[1,1,c1,1]>;
+       evc2:=hom<KK->KK|[1,1,1,c2]>;
+ 
+    pm1:=evb1(evb2(evc1(evc2(f))));
+    if pm1 eq -1 then res:=1/2;f:=-f;else res:=0;end if;
+
+   n:=Numerator(f);
+   d:=Denominator(f);
+   PPo:=PolynomialRing(Rationals(),4);
+   mp1:=hom<PPo->KK|[KK.1,KK.2,KK.3,KK.4]>;
+   mp2:=hom<KK->PPo|[PPo.1,PPo.2,PPo.3,PPo.4]>;
+   res+:=&+([0] cat [x[2]*x[1]:x in Factorization(mp2(n))]);
+   res-:=&+([0] cat [x[2]*x[1]:x in Factorization(mp2(d))]);
+
+return KK!mp2(res);
+end function;
+
+res1:=<>;
+for x in kopicd1 do 
+    Append(~res1,<kstoQ(KK!x[1]),x[2]>);
+end for;
+
+
+res2:=<>;
+for x in kopicd2 do 
+    Append(~res2,<kstoQ(KK!x[1]),x[2]>);
+end for;
+
+res3:=<>;
+for x in kopicd3 do 
+    Append(~res3,<kstoQ(KK!x[1]),x[2]>);
+end for;
+
+liftQ1:=&+[x[1]*ChangeRing(Vector(x[2]),KK):x in res1];
+
+liftQ2:=&+[x[1]*ChangeRing(Vector(x[2]),KK):x in res2];
+
+if #res3 ne 0 then 
+liftQ3:=&+[x[1]*ChangeRing(Vector(x[2]),KK):x in res3];
+else 
+    liftQ3:=[KK!0:i in [1..11]];
+end if;
+SIGMA1kk:=ChangeRing(pGGtopicdual(SIGMA1),KK);
+SIGMA2kk:=ChangeRing(pGGtopicdual(SIGMA2),KK);
+VQ1:=Vector(liftQ1);
+VQ2:=Vector(liftQ2);
+VQ3:=Vector(liftQ3);
+
+//Q1*-Deltax
+vec1:=VQ1-VQ1*SIGMA1kk;
+
+//Q1*Ly-Q2*Nx
+vec2:=VQ1+VQ1*SIGMA2kk-(&+[VQ2*SIGMA1kk^r:r in [0..2^(n-1)-1]]);
+
+//Q2*-Delta_yx-Q3*Delta_x
+vec3:=VQ2-VQ2*SIGMA2kk*SIGMA1kk+VQ3-VQ3*SIGMA1kk;
+
+//Q2*-Delta_y-Q3*Delta_x
+vec4:=VQ3-VQ3*SIGMA2kk;
+
+[vec1,vec2,vec3,vec4];
+end for;
+
+
+im:=[];
+for i in [1..11] do 
+    v:=[0:j in [1..11]];
+    v[i]:=1;
+    
+    vv:=Vector(v);
+    s1d:=pGGtopicdual(SIGMA1);
+    s2d:=pGGtopicdual(SIGMA2); 
+    //-Deltax*v1, Ly*v1
+    res1:=vv-vv*s1d;
+    res2:=vv+vv*s2d;
+    Append(~im,Eltseq(res1) cat Eltseq(res2) cat [0:i in [1..22]]);
+
+    //-Nx*v2,-Delta_yx*v2
+    res3:=-(&+[vv*s1d^r:r in [0..2^(n-1)-1]]);
+    res4:=vv-vv*s2d*s1d;
+    Append(~im,[0:i in [1..11]] cat Eltseq(res3) cat Eltseq(res4) cat [0:i in [1..11]] );
+
+    //-Delta_x*v3,-Delta_y*v3
+    res5:=vv-vv*s1d;
+    res6:=vv-vv*s2d;
+    Append(~im,[0:i in [1..22]] cat Eltseq(res5) cat Eltseq(res6)  );
+
+end for;
+
+V:=RowSpace(IdentityMatrix(Integers(),44));
+ima:=sub<V|im>;
+
+zero:=[];
+rr:=[0:i in [1..44]];
+for j in [1..11] do 
+    rr[11+j]:=1;
+    Append(~zero,rr);
+    rr[11+j]:=0;
+end for;
+
+zero2:=sub<V|zero>;
+zero2 meet ima;
